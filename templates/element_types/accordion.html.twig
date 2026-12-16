@@ -5,8 +5,8 @@
 {# Sammle alle Items die einen Titel haben #}
 {% set items = [] %}
 {% for i in 1..5 %}
-    {% set title = attribute(data, 'item' ~ i ~ '_title') %}
-    {% set content = attribute(data, 'item' ~ i ~ '_content') %}
+    {% set title = data['item' ~ i ~ '_title'] ?? null %}
+    {% set content = data['item' ~ i ~ '_content'] ?? '' %}
     {% if title %}
         {% set items = items|merge([{'title': title, 'content': content}]) %}
     {% endif %}
@@ -14,7 +14,7 @@
 
 {% if items is not empty %}
 <div class="accordion-element my-4">
-    {% if data.headline %}
+    {% if data.headline ?? null %}
         <h2 class="element-headline mb-3">{{ data.headline }}</h2>
     {% endif %}
     
@@ -36,7 +36,7 @@
                      class="accordion-collapse collapse {% if loop.index == 1 %}show{% endif %}" 
                      {% if not keepOpen %}data-bs-parent="#{{ accordionId }}"{% endif %}>
                     <div class="accordion-body">
-                        {{ item.content | nl2br | raw }}
+                        {{ item.content|rich_text }}
                     </div>
                 </div>
             </div>

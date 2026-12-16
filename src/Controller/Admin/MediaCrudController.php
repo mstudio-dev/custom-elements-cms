@@ -4,17 +4,12 @@ namespace App\Controller\Admin;
 
 use App\Entity\Media;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\QueryBuilder;
-use EasyCorp\Bundle\EasyAdminBundle\Collection\FieldCollection;
-use EasyCorp\Bundle\EasyAdminBundle\Collection\FilterCollection;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
-use EasyCorp\Bundle\EasyAdminBundle\Dto\EntityDto;
-use EasyCorp\Bundle\EasyAdminBundle\Dto\SearchDto;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
@@ -26,7 +21,6 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\ChoiceFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\EntityFilter;
-use EasyCorp\Bundle\EasyAdminBundle\Orm\EntityRepository;
 use Symfony\Component\HttpFoundation\Response;
 use Vich\UploaderBundle\Form\Type\VichImageType;
 
@@ -78,28 +72,17 @@ class MediaCrudController extends AbstractCrudController
             ]))
             ->add(EntityFilter::new('parent', 'Übergeordneter Ordner'))
             ->add(ChoiceFilter::new('mimeType', 'Dateityp')->setChoices([
-                'Bilder (JPG/PNG)' => 'image/jpeg|image/png',
-                'PDFs' => 'application/pdf',
-                'Videos' => 'video/mp4|video/mpeg',
-                'Dokumente' => 'application/msword|application/vnd.openxmlformats-officedocument',
+                'JPEG-Bild' => 'image/jpeg',
+                'PNG-Bild' => 'image/png',
+                'WebP-Bild' => 'image/webp',
+                'GIF-Bild' => 'image/gif',
+                'SVG-Grafik' => 'image/svg+xml',
+                'PDF' => 'application/pdf',
+                'Video (MP4)' => 'video/mp4',
+                'Word-Dokument' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
             ]))
             ->add('uploadedAt', 'Hochgeladen')
             ->add('size', 'Dateigröße');
-    }
-
-    public function createIndexQueryBuilder(SearchDto $searchDto, EntityDto $entityDto, FieldCollection $fields, FilterCollection $filters): QueryBuilder
-    {
-        $qb = parent::createIndexQueryBuilder($searchDto, $entityDto, $fields, $filters);
-        
-        // Optionaler Filter: Zeige nur Root-Elemente wenn kein Ordner-Filter aktiv ist
-        $request = $this->container->get('request_stack')->getCurrentRequest();
-        $folderId = $request->query->get('folder');
-        
-        if ($folderId === null && !$filters->all()) {
-            // Nur Breadcrumb-Navigation, keine automatische Filterung mehr
-        }
-        
-        return $qb;
     }
 
     public function moveToFolder(AdminContext $context, EntityManagerInterface $em): Response
@@ -111,17 +94,17 @@ class MediaCrudController extends AbstractCrudController
             $folderId = $request->request->get('target_folder');
             $targetFolder = $folderId ? $em->getRepository(Media::class)->find($folderId) : null;
             
-            $media->setParent($targetFolder);
-            $em->flush();
-            
-            $this->addFlash('success', 'Medium wurde verschoben.');
-            
-            return $this->redirect($context->getReferrer() ?? $this->generateUrl('admin', [
-                'crudAction' => 'index',
-                'crudControllerFqcn' => MediaCrudController::class
-            ]));
+            if ($media->canMoveTo($targetFolder)) {
+                $media->setParent($targetFolder);
+                $em->flush();
+                $this->addFlash('success', 'Medium wurde verschoben.');
+            } else {
+                $this->addFlash('danger', 'Ein Ordner kann nicht in sich selbst verschoben werden.');
+            }
+
+            return $this->redirectToIndex();
         }
-        
+
         $folders = $em->getRepository(Media::class)->findAllFolders();
         
         return $this->render('admin/media_move.html.twig', [
@@ -139,31 +122,30 @@ class MediaCrudController extends AbstractCrudController
         if ($request->isMethod('POST') && $folderId !== null && !empty($entityIds)) {
             $targetFolder = $folderId ? $em->getRepository(Media::class)->find($folderId) : null;
             
+            $moved = 0;
             foreach ($entityIds as $id) {
                 $media = $em->getRepository(Media::class)->find($id);
-                if ($media) {
+                if ($media && $media->canMoveTo($targetFolder)) {
                     $media->setParent($targetFolder);
+                    ++$moved;
                 }
             }
-            
+
             $em->flush();
-            
-            $this->addFlash('success', count($entityIds) . ' Medien wurden verschoben.');
-            
-            $referrer = $request->request->get('referrer') ?? $this->generateUrl('admin', [
-                'crudAction' => 'index',
-                'crudControllerFqcn' => MediaCrudController::class
-            ]);
-            
-            return $this->redirect($referrer);
+
+            $this->addFlash('success', $moved . ' Medien wurden verschoben.');
+            if ($moved < \count($entityIds)) {
+                $this->addFlash('warning', (\count($entityIds) - $moved) . ' Medien konnten nicht verschoben werden (Ordner in sich selbst).');
+            }
+
+            return $this->redirectToIndex();
         }
-        
+
         $folders = $em->getRepository(Media::class)->findAllFolders();
         
         return $this->render('admin/media_batch_move.html.twig', [
             'entity_ids' => $entityIds,
             'folders' => $folders,
-            'referrer' => $request->headers->get('referer'),
         ]);
     }
 
@@ -179,7 +161,7 @@ class MediaCrudController extends AbstractCrudController
             $file = $em->getRepository(Media::class)->find($fileId);
             $folder = $em->getRepository(Media::class)->find($folderId);
             
-            if ($file && $folder && $folder->getType() === 'folder') {
+            if ($file && $folder && $file->canMoveTo($folder)) {
                 $file->setParent($folder);
                 $em->flush();
                 
@@ -188,6 +170,24 @@ class MediaCrudController extends AbstractCrudController
         }
         
         return $this->json(['success' => false, 'message' => 'Fehler beim Verschieben'], 400);
+    }
+
+    private function redirectToIndex(): Response
+    {
+        return $this->redirectToRoute('admin', [
+            'crudAction' => 'index',
+            'crudControllerFqcn' => self::class,
+        ]);
+    }
+
+    public function deleteEntity(EntityManagerInterface $entityManager, $entityInstance): void
+    {
+        // Inhalte eines gelöschten Ordners rutschen eine Ebene nach oben
+        foreach ($entityInstance->getChildren() as $child) {
+            $child->setParent($entityInstance->getParent());
+        }
+
+        parent::deleteEntity($entityManager, $entityInstance);
     }
 
     public function configureFields(string $pageName): iterable
@@ -202,8 +202,9 @@ class MediaCrudController extends AbstractCrudController
             })
             ->hideOnForm();
         
-        yield TextField::new('name', 'Dateiname')
-            ->setRequired(true)
+        yield TextField::new('name', 'Name')
+            ->setRequired(false)
+            ->setHelp('Leer lassen, um den Namen der hochgeladenen Datei zu übernehmen')
             ->onlyOnForms();
         
         yield ChoiceField::new('type', 'Typ')

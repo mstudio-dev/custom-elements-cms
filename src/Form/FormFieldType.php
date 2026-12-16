@@ -4,6 +4,7 @@ namespace App\Form;
 
 use App\Entity\FormField;
 use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\CallbackTransformer;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
@@ -50,6 +51,12 @@ class FormFieldType extends AbstractType
                 'required' => false,
                 'attr' => ['placeholder' => 'Optional']
             ])
+            ->add('options', TextareaType::class, [
+                'label' => 'Auswahloptionen',
+                'help' => 'Nur für den Feldtyp Auswahl, eine Option pro Zeile',
+                'required' => false,
+                'attr' => ['rows' => 4]
+            ])
             ->add('helpText', TextareaType::class, [
                 'label' => 'Hilfetext',
                 'required' => false,
@@ -57,9 +64,15 @@ class FormFieldType extends AbstractType
             ])
             ->add('sorting', IntegerType::class, [
                 'label' => 'Sortierung',
-                'data' => 0,
+                'empty_data' => '0',
             ])
         ;
+
+        // Optionen als Liste speichern, im Formular zeilenweise bearbeiten
+        $builder->get('options')->addModelTransformer(new CallbackTransformer(
+            fn (?array $options): string => implode("\n", $options ?? []),
+            fn (?string $text): ?array => array_values(array_filter(array_map('trim', explode("\n", $text ?? '')), fn ($o) => $o !== '')) ?: null
+        ));
     }
 
     public function configureOptions(OptionsResolver $resolver): void

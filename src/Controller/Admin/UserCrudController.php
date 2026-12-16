@@ -11,6 +11,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\IdField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use Symfony\Component\Form\Extension\Core\Type\PasswordType;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use Symfony\Component\Validator\Constraints\NotBlank;
 use Doctrine\ORM\EntityManagerInterface;
 
 class UserCrudController extends AbstractCrudController
@@ -28,8 +29,8 @@ class UserCrudController extends AbstractCrudController
     public function configureCrud(Crud $crud): Crud
     {
         return $crud
-            ->setEntityLabelInSingular('User')
-            ->setEntityLabelInPlural('Users')
+            ->setEntityLabelInSingular('Benutzer')
+            ->setEntityLabelInPlural('Benutzer')
             ->setSearchFields(['email', 'username'])
             ->setDefaultSort(['id' => 'DESC']);
     }
@@ -37,18 +38,19 @@ class UserCrudController extends AbstractCrudController
     public function configureFields(string $pageName): iterable
     {
         yield IdField::new('id')->hideOnForm();
-        yield EmailField::new('email')->setRequired(true);
-        yield TextField::new('username')->setRequired(true);
+        yield EmailField::new('email', 'E-Mail')->setRequired(true);
+        yield TextField::new('username', 'Benutzername')->setRequired(true);
         
-        yield TextField::new('password')
+        yield TextField::new('plainPassword', 'Passwort')
             ->setFormType(PasswordType::class)
             ->setRequired($pageName === Crud::PAGE_NEW)
             ->onlyOnForms()
-            ->setHelp('Leer lassen, um das Passwort nicht zu ändern');
+            ->setFormTypeOption('constraints', $pageName === Crud::PAGE_NEW ? [new NotBlank()] : [])
+            ->setHelp($pageName === Crud::PAGE_NEW ? 'Mindestens 8 Zeichen' : 'Leer lassen, um das Passwort nicht zu ändern');
         
-        yield ChoiceField::new('roles')
+        yield ChoiceField::new('roles', 'Rollen')
             ->setChoices([
-                'User' => 'ROLE_USER',
+                'Benutzer' => 'ROLE_USER',
                 'Admin' => 'ROLE_ADMIN',
             ])
             ->allowMultipleChoices()
@@ -57,27 +59,23 @@ class UserCrudController extends AbstractCrudController
 
     public function persistEntity(EntityManagerInterface $entityManager, $entityInstance): void
     {
-        if ($entityInstance instanceof User && $entityInstance->getPassword()) {
-            $hashedPassword = $this->passwordHasher->hashPassword(
-                $entityInstance,
-                $entityInstance->getPassword()
-            );
-            $entityInstance->setPassword($hashedPassword);
-        }
+        $this->hashPlainPassword($entityInstance);
 
         parent::persistEntity($entityManager, $entityInstance);
     }
 
     public function updateEntity(EntityManagerInterface $entityManager, $entityInstance): void
     {
-        if ($entityInstance instanceof User && $entityInstance->getPassword()) {
-            $hashedPassword = $this->passwordHasher->hashPassword(
-                $entityInstance,
-                $entityInstance->getPassword()
-            );
-            $entityInstance->setPassword($hashedPassword);
-        }
+        $this->hashPlainPassword($entityInstance);
 
         parent::updateEntity($entityManager, $entityInstance);
+    }
+
+    private function hashPlainPassword(User $user): void
+    {
+        if ($user->getPlainPassword()) {
+            $user->setPassword($this->passwordHasher->hashPassword($user, $user->getPlainPassword()));
+            $user->eraseCredentials();
+        }
     }
 }

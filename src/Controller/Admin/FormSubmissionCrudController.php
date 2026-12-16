@@ -32,6 +32,7 @@ class FormSubmissionCrudController extends AbstractCrudController
     public function configureActions(Actions $actions): Actions
     {
         return $actions
+            ->add(Crud::PAGE_INDEX, Action::DETAIL)
             ->remove(Crud::PAGE_INDEX, Action::NEW)
             ->remove(Crud::PAGE_INDEX, Action::EDIT)
             ->remove(Crud::PAGE_DETAIL, Action::EDIT);
@@ -52,11 +53,7 @@ class FormSubmissionCrudController extends AbstractCrudController
             ->onlyOnDetail()
             ->setMaxLength(100);
         
-        yield TextareaField::new('data', 'Daten')
-            ->formatValue(function ($value) {
-                return json_encode($value, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
-            })
-            ->setFormTypeOption('attr', ['rows' => 10])
+        yield TextareaField::new('dataText', 'Daten')
             ->onlyOnDetail();
     }
 }

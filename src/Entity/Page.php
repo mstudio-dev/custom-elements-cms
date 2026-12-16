@@ -6,8 +6,11 @@ use App\Repository\PageRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: PageRepository::class)]
+#[UniqueEntity('slug', message: 'Dieser URL-Pfad ist bereits vergeben.')]
 class Page
 {
     #[ORM\Id]
@@ -19,6 +22,8 @@ class Page
     private ?string $title = null;
 
     #[ORM\Column(length: 255, unique: true)]
+    #[Assert\Regex('/^[a-z0-9\-]+$/', message: 'Nur Kleinbuchstaben, Ziffern und Bindestriche sind erlaubt.')]
+    #[Assert\Regex('/^(admin|login|logout|news)$/', message: 'Dieser URL-Pfad ist vom System belegt.', match: false)]
     private ?string $slug = null;
 
     #[ORM\Column]
@@ -156,7 +161,7 @@ class Page
 
     public function getEffectiveMetaTitle(): string
     {
-        return $this->metaTitle ?? $this->title ?? '';
+        return $this->metaTitle ?: ($this->title ?? '');
     }
 
     public function getSorting(): int

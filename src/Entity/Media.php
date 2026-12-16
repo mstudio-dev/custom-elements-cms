@@ -7,6 +7,9 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\HttpFoundation\File\File;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
+use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use Vich\UploaderBundle\Mapping\Annotation as Vich;
 
 #[ORM\Entity(repositoryClass: MediaRepository::class)]
@@ -19,6 +22,7 @@ class Media
     private ?int $id = null;
 
     #[ORM\Column(length: 255)]
+    #[Assert\NotBlank(message: 'Bitte einen Namen angeben oder eine Datei auswählen.')]
     private ?string $name = null;
 
     #[ORM\Column(length: 50)]
@@ -33,7 +37,7 @@ class Media
     #[ORM\Column(length: 500, nullable: true)]
     private ?string $path = null;
 
-    #[Vich\UploadableField(mapping: 'media_files', fileNameProperty: 'path', size: 'size', mimeType: 'mimeType', originalName: 'name')]
+    #[Vich\UploadableField(mapping: 'media_files', fileNameProperty: 'path', size: 'size', mimeType: 'mimeType')]
     private ?File $file = null;
 
     #[ORM\ManyToOne(targetEntity: self::class, inversedBy: 'children')]
@@ -74,7 +78,7 @@ class Media
         return $this->name;
     }
 
-    public function setName(string $name): self
+    public function setName(?string $name): self
     {
         $this->name = $name;
         return $this;
@@ -137,6 +141,11 @@ class Media
             $this->updatedAt = new \DateTimeImmutable();
         }
 
+        // Ohne eigenen Namen den Dateinamen übernehmen
+        if ($file instanceof UploadedFile && !$this->name) {
+            $this->name = $file->getClientOriginalName();
+        }
+
         return $this;
     }
 
@@ -182,9 +191,9 @@ class Media
         return $this->sorting;
     }
 
-    public function setSorting(int $sorting): self
+    public function setSorting(?int $sorting): self
     {
-        $this->sorting = $sorting;
+        $this->sorting = $sorting ?? 0;
         return $this;
     }
 
@@ -267,19 +276,49 @@ class Media
         return $this->alt ?? $this->name ?? 'Unbenannt';
     }
 
-    public function getUsageInfo(): string
+    /**
+     * Öffentliche URL der Datei, null bei Ordnern
+     */
+    public function getUrl(): ?string
     {
-        // TODO: Implementierung für Verwendungsnachweis
-        // Kann später erweitert werden um zu zeigen, wo das Medium verwendet wird
-        return '';
+        return $this->path ? '/uploads/' . $this->path : null;
+    }
+
+    /**
+     * Ein Ordner darf nicht in sich selbst oder einen eigenen Unterordner verschoben werden
+     */
+    public function canMoveTo(?self $target): bool
+    {
+        if ($target !== null && !$target->isFolder()) {
+            return false;
+        }
+
+        for ($seen = []; $target !== null && !\in_array($target, $seen, true); $target = $target->getParent()) {
+            if ($target === $this) {
+                return false;
+            }
+            $seen[] = $target;
+        }
+
+        return true;
+    }
+
+    #[Assert\Callback]
+    public function validateParent(ExecutionContextInterface $context): void
+    {
+        if (!$this->canMoveTo($this->parent)) {
+            $context->buildViolation('Ein Ordner kann nicht in sich selbst liegen.')->atPath('parent')->addViolation();
+        }
     }
 
     public function getFullPath(): string
     {
         $parts = [];
+        $seen = [];
         $current = $this;
-        
-        while ($current) {
+
+        while ($current && !\in_array($current, $seen, true)) {
+            $seen[] = $current;
             array_unshift($parts, $current->getName());
             $current = $current->getParent();
         }

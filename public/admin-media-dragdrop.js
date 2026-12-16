@@ -1,104 +1,75 @@
-document.addEventListener('DOMContentLoaded', function() {
-    // Drag & Drop für Mediathek
-    const mediaRows = document.querySelectorAll('.ea-index tbody tr');
-    const folderRows = [];
-    
-    // Identifiziere Ordner-Zeilen (enthalten 📁 Symbol)
-    mediaRows.forEach(row => {
-        const typeCell = row.querySelector('td:nth-child(3)'); // Typ-Spalte
-        if (typeCell && typeCell.textContent.includes('📁 Ordner')) {
-            folderRows.push(row);
-            row.classList.add('media-folder');
-            row.style.cursor = 'pointer';
-            row.style.backgroundColor = '#f8f9fa';
+// Mediathek: Einträge per Drag & Drop in Ordner verschieben, Ordner per Doppelklick öffnen
+(function () {
+    const { moveUrl, folderUrl } = document.currentScript.dataset;
+
+    function showMessage(type, text) {
+        const message = document.createElement('div');
+        message.className = `alert alert-${type}`;
+        message.textContent = text;
+        document.querySelector('.content-body, .content-wrapper, body').prepend(message);
+    }
+
+    async function moveToFolder(fileId, folderId) {
+        try {
+            const response = await fetch(moveUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ fileId, folderId }),
+            });
+            const data = await response.json();
+
+            if (!data.success) {
+                showMessage('danger', data.message);
+                return;
+            }
+
+            showMessage('success', 'Medium wurde verschoben.');
+            setTimeout(() => window.location.reload(), 800);
+        } catch (error) {
+            console.error(error);
+            showMessage('danger', 'Fehler beim Verschieben.');
         }
-    });
-    
-    // Drag & Drop für Dateien
-    mediaRows.forEach(row => {
-        const typeCell = row.querySelector('td:nth-child(3)');
-        if (typeCell && typeCell.textContent.includes('📄 Datei')) {
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('tr[data-id]').forEach(function (row) {
+            // Der Name beginnt in der Liste immer mit dem Symbol aus Media::getIcon()
+            const isFolder = row.querySelector('td[data-column="name"]')?.textContent.trim().startsWith('📁');
+
             row.draggable = true;
-            row.classList.add('media-file');
-            
-            row.addEventListener('dragstart', function(e) {
-                e.dataTransfer.effectAllowed = 'move';
-                const entityId = row.querySelector('input[type="checkbox"]')?.value;
-                e.dataTransfer.setData('text/plain', entityId);
+            row.addEventListener('dragstart', function (event) {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', row.dataset.id);
                 row.style.opacity = '0.5';
             });
-            
-            row.addEventListener('dragend', function(e) {
-                row.style.opacity = '1';
+            row.addEventListener('dragend', () => { row.style.opacity = ''; });
+
+            if (!isFolder) {
+                return;
+            }
+
+            row.style.cursor = 'pointer';
+            row.addEventListener('dragover', function (event) {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'move';
+                row.style.outline = '2px solid #0c5460';
             });
-        }
-    });
-    
-    // Drop-Zonen für Ordner
-    folderRows.forEach(folderRow => {
-        folderRow.addEventListener('dragover', function(e) {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'move';
-            folderRow.style.backgroundColor = '#d1ecf1';
-            folderRow.style.borderLeft = '4px solid #0c5460';
-        });
-        
-        folderRow.addEventListener('dragleave', function(e) {
-            folderRow.style.backgroundColor = '#f8f9fa';
-            folderRow.style.borderLeft = 'none';
-        });
-        
-        folderRow.addEventListener('drop', function(e) {
-            e.preventDefault();
-            folderRow.style.backgroundColor = '#f8f9fa';
-            folderRow.style.borderLeft = 'none';
-            
-            const fileId = e.dataTransfer.getData('text/plain');
-            const folderId = folderRow.querySelector('input[type="checkbox"]')?.value;
-            
-            if (fileId && folderId) {
-                // AJAX-Request zum Verschieben
-                fetch(window.location.pathname + '?crudAction=moveFileToFolder', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        fileId: fileId,
-                        folderId: folderId
-                    })
-                })
-                .then(response => response.json())
-                .then(data => {
-                    if (data.success) {
-                        // Erfolgsmeldung anzeigen
-                        const alert = document.createElement('div');
-                        alert.className = 'alert alert-success alert-dismissible fade show';
-                        alert.innerHTML = `
-                            <strong>Erfolg!</strong> Datei wurde verschoben.
-                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                        `;
-                        document.querySelector('.content-wrapper').prepend(alert);
-                        
-                        // Seite nach 1 Sekunde neu laden
-                        setTimeout(() => window.location.reload(), 1000);
-                    }
-                })
-                .catch(error => {
-                    console.error('Error:', error);
-                    alert('Fehler beim Verschieben der Datei.');
-                });
-            }
+            row.addEventListener('dragleave', () => { row.style.outline = ''; });
+            row.addEventListener('drop', function (event) {
+                event.preventDefault();
+                row.style.outline = '';
+
+                const fileId = event.dataTransfer.getData('text/plain');
+                if (fileId && fileId !== row.dataset.id) {
+                    moveToFolder(fileId, row.dataset.id);
+                }
+            });
+            row.addEventListener('dblclick', function () {
+                const url = new URL(folderUrl, window.location.href);
+                url.searchParams.set('filters[parent][comparison]', '=');
+                url.searchParams.set('filters[parent][value]', row.dataset.id);
+                window.location.href = url;
+            });
         });
     });
-    
-    // Doppelklick auf Ordner zum Öffnen
-    folderRows.forEach(folderRow => {
-        folderRow.addEventListener('dblclick', function() {
-            const folderId = folderRow.querySelector('input[type="checkbox"]')?.value;
-            if (folderId) {
-                window.location.href = window.location.pathname + '?filters[parent]=' + folderId;
-            }
-        });
-    });
-});
+})();

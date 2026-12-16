@@ -1,5 +1,5 @@
 {# Template für Element Type: News-Liste #}
-{% set limit = data.limit ?? 5 %}
+{% set limit = (data.limit ?? 5) ?: 5 %}
 {% set showFeatured = data.show_featured ?? false %}
 
 {# News-Daten laden über Twig Extension #}
@@ -13,10 +13,11 @@
             <div class="news-grid">
                 {% for news in featuredList %}
                     <article class="news-card">
-                        {% if news.firstImageId %}
+                        {% set imageUrl = media_url(news.firstImageId) %}
+                    {% if imageUrl %}
                             <div class="news-image">
                                 <a href="{{ path('news_show', {slug: news.slug}) }}">
-                                    <img src="/uploads/{{ news.firstImageId }}" alt="{{ news.title }}" loading="lazy">
+                                    <img src="{{ imageUrl }}" alt="{{ news.title }}" loading="lazy">
                                 </a>
                             </div>
                         {% endif %}
@@ -36,10 +37,11 @@
         <div class="news-items">
             {% for news in newsList %}
                 <article class="news-item-compact">
-                    {% if news.firstImageId %}
+                    {% set imageUrl = media_url(news.firstImageId) %}
+                    {% if imageUrl %}
                         <div class="news-thumb">
                             <a href="{{ path('news_show', {slug: news.slug}) }}">
-                                <img src="/uploads/{{ news.firstImageId }}" alt="{{ news.title }}" loading="lazy">
+                                <img src="{{ imageUrl }}" alt="{{ news.title }}" loading="lazy">
                             </a>
                         </div>
                     {% endif %}
@@ -56,7 +58,7 @@
         </div>
         
         <div class="news-archive-link">
-            <a href="{{ path('news_index') }}" class="btn-primary">Alle News anzeigen</a>
+            <a href="{{ path('news_index') }}" class="btn btn-primary">Alle News anzeigen</a>
         </div>
     </section>
 </div>
@@ -190,20 +192,6 @@
 .news-archive-link {
     text-align: center;
     margin-top: 2rem;
-}
-
-.btn-primary {
-    display: inline-block;
-    padding: 0.8rem 2rem;
-    background: #0066cc;
-    color: #fff;
-    text-decoration: none;
-    border-radius: 4px;
-    font-weight: 600;
-}
-
-.btn-primary:hover {
-    background: #0052a3;
 }
 
 @media (max-width: 768px) {

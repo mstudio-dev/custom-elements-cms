@@ -22,7 +22,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\MenuItem;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Assets;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractDashboardController;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 #[IsGranted('ROLE_ADMIN')]
@@ -47,7 +47,7 @@ class DashboardController extends AbstractDashboardController
             'pages_published' => $this->pageRepository->count(['published' => true]),
             'news_total' => $this->newsRepository->count([]),
             'news_published' => $this->newsRepository->count(['status' => 'published']),
-            'media_total' => $this->mediaRepository->count([]),
+            'media_total' => $this->mediaRepository->count(['type' => 'file']),
             'elements_total' => $this->elementRepository->count([]),
             'persons_total' => $this->personRepository->count([]),
             'persons_published' => $this->personRepository->count(['published' => true]),
@@ -104,15 +104,15 @@ class DashboardController extends AbstractDashboardController
         yield MenuItem::linkToCrud('News', 'fa fa-newspaper', News::class);
         yield MenuItem::linkToCrud('Personen', 'fa fa-user', Person::class);
         yield MenuItem::linkToCrud('Mediathek', 'fa fa-folder-open', Media::class);
-        yield MenuItem::linkToCrud('Element Types', 'fa fa-puzzle-piece', ElementType::class);
-        yield MenuItem::linkToCrud('Elements', 'fa fa-list', Element::class);
+        yield MenuItem::linkToCrud('Element-Typen', 'fa fa-puzzle-piece', ElementType::class);
+        yield MenuItem::linkToCrud('Elemente', 'fa fa-list', Element::class);
         
         yield MenuItem::section('Formulare');
         yield MenuItem::linkToCrud('Formulare', 'fa fa-envelope', Form::class);
         yield MenuItem::linkToCrud('Einsendungen', 'fa fa-inbox', FormSubmission::class);
         
         yield MenuItem::section('Benutzerverwaltung');
-        yield MenuItem::linkToCrud('Users', 'fa fa-users', User::class);
-        yield MenuItem::linkToLogout('Logout', 'fa fa-sign-out-alt');
+        yield MenuItem::linkToCrud('Benutzer', 'fa fa-users', User::class);
+        yield MenuItem::linkToLogout('Abmelden', 'fa fa-sign-out-alt');
     }
 }

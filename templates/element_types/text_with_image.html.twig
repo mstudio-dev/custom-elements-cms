@@ -1,24 +1,23 @@
 {# Template für Element Type: Text mit Bild #}
 {% set imagePosition = data.image_position ?? 'left' %}
-{% set imageId = data.image_id ?? null %}
+{% set imagePosition = imagePosition in ['left', 'right', 'top', 'bottom'] ? imagePosition : 'left' %}
+{% set media = get_media(data.image_id ?? data.image ?? null) %}
 
-<div class="text-image-element {{ imagePosition == 'right' ? 'image-right' : 'image-left' }}">
-    {% if data.headline %}
+<div class="text-image">
+    {% if data.headline ?? null %}
         <h2 class="element-headline">{{ data.headline }}</h2>
     {% endif %}
-    {% if imageId %}
-        <div class="element-image">
-            {# Bildpfad aus der Media-ID ermitteln #}
-            {# In der Praxis würde hier der Media-Service das Bild laden #}
-            <img src="/admin?crudAction=detail&crudControllerFqcn=App\\Controller\\Admin\\MediaCrudController&entityId={{ imageId }}" 
-                 alt="{{ data.alt_text ?? 'Bild' }}"
-                 loading="lazy"
-                 onerror="this.src='/uploads/placeholder.jpg'">
+
+    <div class="text-image-element image-{{ imagePosition }}">
+        {% if media and media.isImage %}
+            <div class="element-image">
+                <img src="{{ media.url }}" alt="{{ (data.alt_text ?? null) ?: media.alt }}" loading="lazy">
+            </div>
+        {% endif %}
+
+        <div class="element-text">
+            {{ (data.text ?? '')|rich_text }}
         </div>
-    {% endif %}
-    
-    <div class="element-text">
-        {{ data.text | nl2br | raw }}
     </div>
 </div>
 
@@ -38,6 +37,14 @@
     flex-direction: row;
 }
 
+.text-image-element.image-top {
+    flex-direction: column;
+}
+
+.text-image-element.image-bottom {
+    flex-direction: column-reverse;
+}
+
 .element-image {
     flex: 0 0 40%;
 }
@@ -47,6 +54,12 @@
     height: auto;
     border-radius: 8px;
     box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.image-top .element-image,
+.image-bottom .element-image {
+    flex: 0 0 auto;
+    width: 100%;
 }
 
 .element-text {
@@ -67,7 +80,7 @@
 }
 
 @media (max-width: 768px) {
-    .text-image-element,
+    .text-image-element.image-left,
     .text-image-element.image-right {
         flex-direction: column;
     }

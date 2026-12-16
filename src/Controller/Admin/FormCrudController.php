@@ -6,6 +6,7 @@ use App\Entity\Form;
 use App\Entity\FormField;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IdField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\EmailField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
@@ -25,6 +26,7 @@ class FormCrudController extends AbstractCrudController
         private AdminUrlGenerator $adminUrlGenerator
     ) {
     }
+
     public static function getEntityFqcn(): string
     {
         return Form::class;
@@ -97,8 +99,8 @@ class FormCrudController extends AbstractCrudController
         yield TextField::new('name', 'Formular-Name')
             ->setHelp('Interner Name zur Identifikation');
         
-        yield TextField::new('recipient', 'Empfänger E-Mail')
-            ->setHelp('E-Mail-Adresse für Formular-Submissions');
+        yield EmailField::new('recipient', 'Empfänger E-Mail')
+            ->setHelp('E-Mail-Adresse für Formular-Einsendungen');
         
         yield TextField::new('subject', 'E-Mail Betreff')
             ->setHelp('Betreff der Benachrichtigungs-E-Mail');
@@ -107,7 +109,7 @@ class FormCrudController extends AbstractCrudController
             ->setHelp('Nachricht die dem Nutzer nach erfolgreicher Übermittlung angezeigt wird')
             ->setFormTypeOption('attr', ['rows' => 3]);
         
-        yield BooleanField::new('storeSubmissions', 'Submissions speichern')
+        yield BooleanField::new('storeSubmissions', 'Einsendungen speichern')
             ->setHelp('Sollen die Formulareingaben in der Datenbank gespeichert werden?');
         
         yield CollectionField::new('fields', 'Formularfelder')

@@ -1,10 +1,10 @@
 {# Template für Form-Widget als Element-Type #}
-{% if data.form_id %}
+{% if data.form_id ?? null %}
     {% set form = repository('Form').find(data.form_id) %}
     
     {% if form %}
         <div class="form-widget my-4">
-            {% if data.headline %}
+            {% if data.headline ?? null %}
                 <h2>{{ data.headline }}</h2>
             {% endif %}
             
@@ -15,7 +15,7 @@
             
             {# Fehlermeldungen #}
             {% for message in app.flashes('form_error') %}
-                <div class="alert alert-danger">{{ message | raw }}</div>
+                <div class="alert alert-danger">{{ message }}</div>
             {% endfor %}
             
             <form method="post" action="{{ path('form_submit', {id: form.id}) }}" class="needs-validation" novalidate>

@@ -55,6 +55,16 @@ class FormSubmission
         return $this->data;
     }
 
+    public function getDataText(): string
+    {
+        $lines = [];
+        foreach ($this->data as $name => $value) {
+            $lines[] = $name . ': ' . (\is_scalar($value) ? $value : json_encode($value, JSON_UNESCAPED_UNICODE));
+        }
+
+        return implode("\n", $lines);
+    }
+
     public function setData(array $data): static
     {
         $this->data = $data;

@@ -3,8 +3,6 @@
 namespace App\Controller\Admin;
 
 use App\Entity\Element;
-use App\Entity\Media;
-use App\Form\ElementDataType;
 use App\Repository\MediaRepository;
 use App\Repository\FormRepository;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
@@ -22,8 +20,6 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\FormField;
-use Symfony\Component\Form\Event\PreSubmitEvent;
-use Symfony\Component\Form\FormEvents;
 
 class ElementCrudController extends AbstractCrudController
 {
@@ -68,6 +64,7 @@ class ElementCrudController extends AbstractCrudController
         $newElement->setPage($originalElement->getPage());
         $newElement->setData($originalElement->getData());
         $newElement->setSorting($originalElement->getSorting() + 1);
+        $newElement->setPageSorting($originalElement->getPageSorting() !== null ? $originalElement->getPageSorting() + 1 : null);
         $newElement->setPublished($originalElement->isPublished());
         
         $this->entityManager->persist($newElement);
@@ -95,7 +92,7 @@ class ElementCrudController extends AbstractCrudController
         yield AssociationField::new('page', 'Seite')
             ->setHelp('Seite, der dieses Element zugeordnet ist (optional, leer = Startseite)');
         
-        yield FormField::addPanel('Inhalte')->setIcon('fa fa-edit')->onlyOnForms();
+        yield FormField::addFieldset('Inhalte')->setIcon('fa fa-edit')->onlyOnForms();
         
         // JSON Textarea als Fallback (wird ausgeblendet wenn dynamische Felder verfügbar)
         $showJsonFallback = true;
@@ -125,7 +122,7 @@ class ElementCrudController extends AbstractCrudController
                                 if ($media->getParent()) {
                                     $label = $media->getParent()->getName() . '/' . $label;
                                 }
-                                $choices[$label] = $media->getId();
+                                $choices[$label . ' (#' . $media->getId() . ')'] = $media->getId();
                             }
                             
                             yield ChoiceField::new($fieldName, $fieldLabel)
@@ -162,8 +159,10 @@ class ElementCrudController extends AbstractCrudController
                         case 'choice':
                             $choices = [];
                             if (isset($field['choices']) && is_array($field['choices'])) {
-                                // Format: {"value": "Label"} oder einfaches Array
-                                $choices = $field['choices'];
+                                // Format: {"Label": "wert"} oder einfaches Array ["a", "b"]
+                                $choices = array_is_list($field['choices'])
+                                    ? array_combine($field['choices'], $field['choices'])
+                                    : $field['choices'];
                             }
                             
                             // Spezialfall: form_id -> Dropdown mit verfügbaren Formularen
@@ -183,23 +182,6 @@ class ElementCrudController extends AbstractCrudController
                                 ->setRequired($field['required'] ?? false);
                             break;
                             
-                        case 'image_size':
-                            $imageSizeChoices = [
-                                'Klein (300x300)' => 'thumb_small',
-                                'Mittel (600x600)' => 'thumb_medium',
-                                'Groß (1200x800)' => 'thumb_large',
-                                'Original (WebP)' => 'original_webp',
-                                'Admin Thumbnail (150x150)' => 'admin_thumb',
-                            ];
-                            
-                            yield ChoiceField::new($fieldName, $fieldLabel)
-                                ->setChoices($imageSizeChoices)
-                                ->setFormTypeOption('mapped', false)
-                                ->setFormTypeOption('data', $data[$field['name']] ?? 'thumb_medium')
-                                ->setHelp('Wähle die Bildgröße für die Anzeige')
-                                ->setRequired($field['required'] ?? false);
-                            break;
-                            
                         case 'text':
                         default:
                             yield TextField::new($fieldName, $fieldLabel)
@@ -215,7 +197,7 @@ class ElementCrudController extends AbstractCrudController
         // Fallback JSON-Textarea wenn kein ElementType vorhanden
         if ($showJsonFallback && ($pageName === Crud::PAGE_EDIT || $pageName === Crud::PAGE_NEW)) {
             yield TextareaField::new('dataJson', 'Daten (JSON)')
-                ->setHelp('JSON-Editor - wähle zuerst einen Element-Typ für individuelle Felder');
+                ->setHelp('Kann leer bleiben: Nach dem ersten Speichern erscheinen beim Bearbeiten die Felder des gewählten Element-Typs');
         }
         
         // Kompakte JSON-Ansicht in der Übersicht
@@ -223,7 +205,7 @@ class ElementCrudController extends AbstractCrudController
             ->onlyOnIndex()
             ->setMaxLength(100);
         
-        yield FormField::addPanel('Einstellungen')->setIcon('fa fa-cog');
+        yield FormField::addFieldset('Einstellungen')->setIcon('fa fa-cog');
         yield IntegerField::new('sorting', 'Globale Sortierung')
             ->setHelp('Sortierung auf der Startseite (für Elemente ohne Seite)')
             ->setColumns(6);

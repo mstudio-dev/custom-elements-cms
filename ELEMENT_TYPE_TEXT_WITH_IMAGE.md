@@ -2,7 +2,7 @@
 
 ## 1. Neuen Element Type im Backend anlegen
 
-Gehe zu **Element Types** → **Add Element Type** und fülle folgende Felder aus:
+Gehe zu **Element-Typen** → **Element-Typ erstellen** und fülle folgende Felder aus:
 
 ### Name
 ```
@@ -25,12 +25,12 @@ Text mit Bild
   {
     "name": "text",
     "label": "Text",
-    "type": "textarea"
+    "type": "richtext"
   },
   {
     "name": "image_id",
-    "label": "Bild (Media-ID)",
-    "type": "number"
+    "label": "Bild",
+    "type": "media"
   },
   {
     "name": "image_position",
@@ -38,7 +38,9 @@ Text mit Bild
     "type": "choice",
     "choices": {
       "Links": "left",
-      "Rechts": "right"
+      "Rechts": "right",
+      "Oben": "top",
+      "Unten": "bottom"
     }
   },
   {
@@ -49,34 +51,24 @@ Text mit Bild
 ]
 ```
 
-### Template (Twig)
-Kopiere den Inhalt aus: `templates/element_types/text_with_image.html.twig`
+### Template-Datei
+Wähle: `text_with_image.html.twig`
 
 ## 2. Element erstellen
 
-Gehe zu **Elements** → **Add Element** und fülle aus:
+1. **Elemente** → **Element erstellen**
+2. Als Element-Typ **Text mit Bild** wählen und speichern
+3. Das Element bearbeiten: Jetzt erscheinen die Felder Überschrift, Text, Bild (Auswahl aus der Mediathek), Bildposition und Alt-Text
+4. **Veröffentlicht** aktivieren und speichern
 
-### Element Typ
-Wähle: **Text mit Bild**
-
-### Daten (JSON)
-```json
-{
-  "headline": "Meine Überschrift",
-  "text": "Dies ist ein Beispieltext.\n\nMit mehreren Absätzen.",
-  "image_id": 1,
-  "image_position": "left",
-  "alt_text": "Beschreibung des Bildes"
-}
-```
-
-**Hinweis:** Die `image_id` entspricht der ID aus der Mediathek. 
-Schau in **Mediathek** nach der ID des gewünschten Bildes.
+Bleibt der Alt-Text leer, wird der Alt-Text aus der Mediathek verwendet.
 
 ## 3. Bildpositionen
 
 - `"left"` - Bild links, Text rechts
 - `"right"` - Bild rechts, Text links
+- `"top"` - Bild über dem Text
+- `"bottom"` - Bild unter dem Text
 
 ## 4. Responsive Verhalten
 

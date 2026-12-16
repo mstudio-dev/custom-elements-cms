@@ -6,6 +6,8 @@ use App\Repository\ElementTypeRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 #[ORM\Entity(repositoryClass: ElementTypeRepository::class)]
 class ElementType
@@ -23,6 +25,9 @@ class ElementType
 
     #[ORM\Column(type: 'json')]
     private array $fields = [];
+
+    // Ungültige JSON-Eingabe, wird nur für Validierung und Wiederanzeige gemerkt
+    private ?string $invalidFieldsJson = null;
 
     #[ORM\Column(type: 'text', nullable: true)]
     private ?string $template = null;
@@ -92,13 +97,35 @@ class ElementType
     // Virtuelle Properties für EasyAdmin
     public function getFieldsJson(): ?string
     {
-        return json_encode($this->fields, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+        return $this->invalidFieldsJson ?? json_encode($this->fields, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
     }
 
     public function setFieldsJson(?string $fieldsJson): self
     {
-        $this->fields = $fieldsJson ? json_decode($fieldsJson, true) : [];
+        $decoded = $fieldsJson ? json_decode($fieldsJson, true) : [];
+        $this->invalidFieldsJson = \is_array($decoded) ? null : $fieldsJson;
+
+        if (\is_array($decoded)) {
+            $this->fields = $decoded;
+        }
+
         return $this;
+    }
+
+    #[Assert\Callback]
+    public function validateFieldsJson(ExecutionContextInterface $context): void
+    {
+        if ($this->invalidFieldsJson !== null) {
+            $context->buildViolation('Das ist kein gültiges JSON.')->atPath('fieldsJson')->addViolation();
+            return;
+        }
+
+        foreach ($this->fields as $field) {
+            if (!\is_array($field) || !\is_string($field['name'] ?? null) || $field['name'] === '') {
+                $context->buildViolation('Erwartet wird eine Liste von Feldern, jedes mit einem "name".')->atPath('fieldsJson')->addViolation();
+                return;
+            }
+        }
     }
 
     public function __toString(): string

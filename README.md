@@ -7,7 +7,7 @@ Ein flexibles Content Management System basierend auf Symfony 6.4 und EasyAdmin,
 - 🎨 **Dynamische Element-Typen** - Erstelle eigene Content-Elemente mit JSON-Definition
 - 📝 **Rich-Text-Editor** - Trix-Integration mit Formatierungen (Fett, Kursiv, Links)
 - 🖼️ **Mediathek** - Ordnerbasierte Dateiverwaltung mit Drag & Drop
-- 📰 **News-System** - Mit Kategorien, Teaser-Bildern und Listenansichten
+- 📰 **News-System** - Mit Teaser-Bildern, Highlights und Listenansichten
 - 👤 **Personen-Verwaltung** - Für Team-Seiten und Autorenprofile
 - 🔒 **Benutzer-Authentifizierung** - Sicheres Login-System
 
@@ -17,20 +17,28 @@ Ein flexibles Content Management System basierend auf Symfony 6.4 und EasyAdmin,
 # Dependencies installieren
 composer install
 
-# Datenbank erstellen
-php bin/console doctrine:database:create
-
-# Migrations ausführen
+# Datenbank anlegen (SQLite-Datei var/data.db entsteht automatisch)
 php bin/console doctrine:migrations:migrate
 
 # Admin-User erstellen
-php bin/console app:create-admin-user
+php bin/console app:create-admin
 
 # Development-Server starten
 php -S localhost:8000 -t public
 ```
 
 Admin-Login: http://localhost:8000/admin
+
+### Mit DDEV
+
+```bash
+ddev start
+ddev composer install
+ddev exec php bin/console doctrine:migrations:migrate
+ddev exec php bin/console app:create-admin
+```
+
+Admin-Login: https://custom-elements-cms.localhost/admin
 
 ## Element-Typen
 
@@ -95,12 +103,15 @@ Alternative: `"type": "boolean"`
   "label": "Ausrichtung",
   "required": false,
   "choices": {
-    "left": "Linksbündig",
-    "center": "Zentriert",
-    "right": "Rechtsbündig"
+    "Linksbündig": "left",
+    "Zentriert": "center",
+    "Rechtsbündig": "right"
   }
 }
 ```
+Format: `"Label": "gespeicherter Wert"`. Alternativ eine einfache Liste wie `["klein", "groß"]`, dann sind Label und Wert gleich.
+
+**Formular-Auswahl:** Heißt das Feld `form_id`, erscheinen automatisch alle angelegten Formulare zur Auswahl (für `form.html.twig`).
 
 #### 6. Media / Image (Medien-Auswahl)
 ```json
@@ -119,7 +130,7 @@ Zeigt ein Dropdown mit allen Dateien aus der Mediathek an (inkl. Ordnerpfad).
 
 ### 1. Element-Typ anlegen
 
-**Admin** → **Element Types** → **Add Element Type**
+**Admin** → **Element-Typen** → **Element-Typ erstellen**
 
 ```json
 [
@@ -134,7 +145,7 @@ Zeigt ein Dropdown mit allen Dateien aus der Mediathek an (inkl. Ordnerpfad).
     "label": "Text"
   },
   {
-    "name": "image",
+    "name": "image_id",
     "type": "media",
     "label": "Bild"
   },
@@ -143,10 +154,10 @@ Zeigt ein Dropdown mit allen Dateien aus der Mediathek an (inkl. Ordnerpfad).
     "type": "choice",
     "label": "Bildposition",
     "choices": {
-      "left": "Links vom Text",
-      "right": "Rechts vom Text",
-      "top": "Über dem Text",
-      "bottom": "Unter dem Text"
+      "Links vom Text": "left",
+      "Rechts vom Text": "right",
+      "Über dem Text": "top",
+      "Unter dem Text": "bottom"
     }
   }
 ]
@@ -154,50 +165,32 @@ Zeigt ein Dropdown mit allen Dateien aus der Mediathek an (inkl. Ordnerpfad).
 
 **Template**: `text_with_image.html.twig`
 
-### 2. Template erstellen
+### 2. Template
 
-`templates/element_types/text_with_image.html.twig`:
+`templates/element_types/text_with_image.html.twig` ist bereits vorhanden. Ein eigenes Template ist nach demselben Muster aufgebaut:
 
 ```twig
-{# Template für Element Type: Text mit Bild #}
-{% if data.image %}
-  {% set media = repository('Media').find(data.image) %}
-{% endif %}
+{% set media = get_media(data.image_id ?? null) %}
 
-<div class="text-with-image my-4 position-{{ data.image_position ?? 'left' }}">
-  {% if data.headline %}
+<div class="mein-element">
+  {% if data.headline ?? null %}
     <h2>{{ data.headline }}</h2>
   {% endif %}
-  
-  <div class="content-wrapper">
-    {% if media and data.image_position in ['left', 'top'] %}
-      <div class="image-container">
-        <img src="{{ media.url }}" alt="{{ media.name }}" class="img-fluid">
-      </div>
-    {% endif %}
-    
-    {% if data.text %}
-      <div class="text-container">
-        {{ data.text | raw }}
-      </div>
-    {% endif %}
-    
-    {% if media and data.image_position in ['right', 'bottom'] %}
-      <div class="image-container">
-        <img src="{{ media.url }}" alt="{{ media.name }}" class="img-fluid">
-      </div>
-    {% endif %}
-  </div>
+
+  {% if media %}
+    <img src="{{ media.url }}" alt="{{ media.alt }}" class="img-fluid">
+  {% endif %}
+
+  {{ (data.text ?? '')|rich_text }}
 </div>
 ```
 
 ### 3. Element verwenden
 
-1. **Seite bearbeiten** → Tab **Elements**
-2. **Add Element**
-3. **Element Type** auswählen: "Text mit Bild"
-4. Felder ausfüllen
-5. Speichern
+1. **Elemente** → **Element erstellen**
+2. Element-Typ und Seite auswählen (ohne Seite erscheint das Element auf der Startseite) und speichern
+3. Element **bearbeiten**: Jetzt erscheinen die Felder des gewählten Typs
+4. Felder ausfüllen, **Veröffentlicht** aktivieren und speichern
 
 ## Beispiel: Accordion
 
@@ -249,24 +242,26 @@ Das Accordion-Element hat 5 feste Item-Felder (keine JSON-Struktur):
 
 ### Einfache Felder
 ```twig
-{{ data.headline }}
-{{ data.text }}
-{{ data.show_border }}
+{{ data.headline ?? '' }}
+{{ (data.text ?? '')|rich_text }}
+{{ data.show_border ?? false }}
 ```
+`rich_text` gibt HTML aus dem Trix-Editor unverändert aus. Reiner Text wird escaped und erhält Zeilenumbrüche.
 
 ### Media-Felder
 ```twig
-{% if data.image %}
-  {% set media = repository('Media').find(data.image) %}
-  <img src="{{ media.url }}" alt="{{ media.name }}">
+{% set media = get_media(data.image_id ?? null) %}
+{% if media %}
+  <img src="{{ media.url }}" alt="{{ media.alt }}">
 {% endif %}
 ```
+Kurzform nur für die URL: `media_url(data.image_id ?? null)`
 
 ### Repository-Zugriff
+Verfügbar für `Form`, `Media`, `News`, `Page` und `Person`:
 ```twig
-{# In Page/News-Templates verfügbar #}
-{% set allPages = repository('Page').findAll() %}
-{% set publishedNews = repository('News').findBy({'status': 'published'}) %}
+{% set team = repository('Person').findPublished() %}
+{% set news = repository('News').findPublished(5) %}
 ```
 
 ## Struktur
@@ -278,7 +273,8 @@ src/
 ├── Entity/                 # Doctrine Entities
 ├── EventListener/          # Event Subscribers
 ├── Form/                   # Custom Form Types
-└── Repository/             # Doctrine Repositories
+├── Repository/             # Doctrine Repositories
+└── Twig/                   # Twig-Funktionen und -Filter
 
 templates/
 ├── element_types/          # Element-Templates
@@ -295,7 +291,7 @@ public/
 ## Technische Details
 
 ### System
-- **PHP**: 8.3.6
+- **PHP**: ab 8.2
 - **Symfony**: 6.4
 - **EasyAdmin**: 4.27
 - **Datenbank**: SQLite
@@ -308,12 +304,12 @@ public/
 {
   "headline": "Meine Überschrift",
   "text": "<p>Formatierter Text</p>",
-  "image": 42,
+  "image_id": 42,
   "alignment": "center"
 }
 ```
 
-Media-IDs werden als Integer gespeichert und im Template mit `repository('Media').find(id)` aufgelöst.
+Media-IDs werden als Integer gespeichert und im Template mit `get_media(id)` aufgelöst.
 
 ## Tipps & Best Practices
 
@@ -326,7 +322,7 @@ Media-IDs werden als Integer gespeichert und im Template mit `repository('Media'
 - Fehlende Felder im Template mit `?? ''` oder `?? null` abfangen
 
 ### 3. Media-Felder
-- Immer prüfen ob Media-ID existiert: `{% if data.image %}`
+- Immer prüfen ob Media-ID existiert: `{% if media %}` nach `get_media(...)`
 - Fallback-Bild oder Platzhalter vorsehen
 
 ### 4. Choice-Felder

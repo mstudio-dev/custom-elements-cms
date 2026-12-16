@@ -17,6 +17,19 @@ class NewsRepository extends ServiceEntityRepository
     }
 
     /**
+     * Hängt bei Bedarf eine Nummer an, bis der Slug noch nicht vergeben ist
+     */
+    public function findFreeSlug(string $slug): string
+    {
+        $candidate = $slug;
+        for ($i = 2; $this->count(['slug' => $candidate]) > 0; ++$i) {
+            $candidate = $slug . '-' . $i;
+        }
+
+        return $candidate;
+    }
+
+    /**
      * Find all published news ordered by publication date
      */
     public function findPublished(?int $limit = null): array

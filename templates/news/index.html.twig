@@ -14,7 +14,7 @@
                     <div class="col">
                         <article class="card h-100">
                             {% if news.firstImageId and images[news.id] is defined %}
-                                <img src="/uploads/{{ images[news.id].path }}" class="card-img-top" alt="{{ news.title }}" loading="lazy">
+                                <img src="{{ images[news.id].url }}" class="card-img-top" alt="{{ news.title }}" loading="lazy">
                             {% endif %}
                             <div class="card-body">
                                 <span class="badge bg-primary mb-2">Highlight</span>
@@ -44,7 +44,7 @@
                             {% if news.firstImageId and images[news.id] is defined %}
                                 <div class="col-md-4">
                                     <a href="{{ path('news_show', {slug: news.slug}) }}">
-                                        <img src="/uploads/{{ images[news.id].path }}" class="img-fluid rounded-start h-100 object-fit-cover" alt="{{ news.title }}" loading="lazy">
+                                        <img src="{{ images[news.id].url }}" class="img-fluid rounded-start h-100 object-fit-cover" alt="{{ news.title }}" loading="lazy">
                                     </a>
                                 </div>
                             {% endif %}

@@ -14,7 +14,7 @@
                         Home
                     </a>
                 </li>
-                {% for page in pages %}
+                {% for page in navigation_pages() %}
                     <li class="nav-item">
                         <a class="nav-link {{ app.request.get('_route') == 'page_show' and app.request.get('slug') == page.slug ? 'active' : '' }}" 
                            {% if app.request.get('_route') == 'page_show' and app.request.get('slug') == page.slug %}aria-current="page"{% endif %}

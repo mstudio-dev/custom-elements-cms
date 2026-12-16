@@ -1,6 +1,11 @@
 {# Template für Element Type: Hero Section #}
+{% set imageUrl = media_url(data.image ?? null) %}
 <section class="hero">
-    <h1>{{ data.title }}</h1>
-    <p>{{ data.subtitle }}</p>
-    <img src="{{ data.image }}" alt="{{ data.title }}">
+    <h1>{{ data.title ?? '' }}</h1>
+    {% if data.subtitle ?? null %}
+        <p>{{ data.subtitle }}</p>
+    {% endif %}
+    {% if imageUrl %}
+        <img src="{{ imageUrl }}" alt="{{ data.title ?? '' }}">
+    {% endif %}
 </section>

@@ -100,7 +100,7 @@
                             </a>
                         </div>
                         <div class="col-md-6 mb-3">
-                            <a href="{{ ea_url().setController('App\\Controller\\Admin\\MediaCrudController').setAction('index') }}" class="btn btn-outline-warning btn-lg w-100">
+                            <a href="{{ ea_url().setController('App\\Controller\\Admin\\MediaCrudController').setAction('new') }}" class="btn btn-outline-warning btn-lg w-100">
                                 <i class="fa fa-upload"></i> Medien hochladen
                             </a>
                         </div>
@@ -123,7 +123,7 @@
                 <div class="card-body">
                     <ul class="list-unstyled mb-0">
                         <li class="mb-2">
-                            <strong>Elements:</strong> {{ stats.elements_total }}
+                            <strong>Elemente:</strong> {{ stats.elements_total }}
                         </li>
                         <li class="mb-2">
                             <strong>CMS Version:</strong> 1.0.0
@@ -148,12 +148,12 @@
                 <div class="card-body">
                     <div class="row">
                         <div class="col-md-4">
-                            <h6><i class="fa fa-puzzle-piece text-primary"></i> Element Types</h6>
-                            <p class="small">Definiere wiederverwend bare Bausteine mit eigenen Feldern und Templates.</p>
+                            <h6><i class="fa fa-puzzle-piece text-primary"></i> Element-Typen</h6>
+                            <p class="small">Definiere wiederverwendbare Bausteine mit eigenen Feldern und Templates.</p>
                         </div>
                         <div class="col-md-4">
-                            <h6><i class="fa fa-list text-info"></i> Elements</h6>
-                            <p class="small">Erstelle Instanzen deiner Element-Typen und weise sie Seiten zu.</p>
+                            <h6><i class="fa fa-list text-info"></i> Elemente</h6>
+                            <p class="small">Erstelle Inhalte auf Basis deiner Element-Typen und weise sie Seiten zu.</p>
                         </div>
                         <div class="col-md-4">
                             <h6><i class="fa fa-folder-open text-warning"></i> Mediathek</h6>

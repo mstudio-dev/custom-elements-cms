@@ -1,47 +1,27 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}{{ news.title }} - Custom Elements CMS{% endblock %}
+{% block title %}{{ news.effectiveMetaTitle }} - Custom Elements CMS{% endblock %}
 
 {% block meta_description %}{{ news.effectiveMetaDescription }}{% endblock %}
 
 {% block meta_tags %}
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "NewsArticle",
-  "headline": "{{ news.effectiveMetaTitle|e('js') }}",
-  "description": "{{ news.effectiveMetaDescription|e('js') }}",
-  "articleBody": "{{ news.content|striptags|e('js') }}",
-  "datePublished": "{{ news.publishedAt|date('c') }}",
-  "dateModified": "{{ news.createdAt|date('c') }}",
-  "mainEntityOfPage": {
-    "@type": "WebPage",
-    "@id": "{{ absolute_url(path('news_show', {slug: news.slug})) }}"
-  },
-  {% if news.author %}
-  "author": {
-    "@type": "Person",
-    "name": "{{ news.author|e('js') }}"
-  },
-  {% endif %}
-  {% if images is not empty and images[0] and images[0].path %}
-  "image": {
-    "@type": "ImageObject",
-    "url": "{{ absolute_url('/uploads/' ~ images[0].path) }}",
-    "width": 1200,
-    "height": 630
-  },
-  {% endif %}
-  "publisher": {
-    "@type": "Organization",
-    "name": "Custom Elements CMS",
-    "logo": {
-      "@type": "ImageObject",
-      "url": "{{ absolute_url('/favicon.ico') }}"
-    }
-  }
-}
-</script>
+{% set structured_data = {
+    '@context': 'https://schema.org',
+    '@type': 'NewsArticle',
+    headline: news.effectiveMetaTitle,
+    description: news.effectiveMetaDescription,
+    articleBody: news.content|striptags,
+    datePublished: news.publishedAt|date('c'),
+    mainEntityOfPage: {'@type': 'WebPage', '@id': url('news_show', {slug: news.slug})},
+    publisher: {'@type': 'Organization', name: 'Custom Elements CMS'}
+} %}
+{% if news.author %}
+    {% set structured_data = structured_data|merge({author: {'@type': 'Person', name: news.author}}) %}
+{% endif %}
+{% if images is not empty %}
+    {% set structured_data = structured_data|merge({image: absolute_url(images[0].url)}) %}
+{% endif %}
+<script type="application/ld+json">{{ structured_data|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_UNESCAPED_UNICODE') b-or constant('JSON_UNESCAPED_SLASHES'))|raw }}</script>
 {% endblock %}
 
 {% block body %}
@@ -60,7 +40,7 @@
         </header>
 
         {% if images is not empty and images[0] and images[0].path %}
-            <img src="/uploads/{{ images[0].path }}" alt="{{ news.title }}" class="img-fluid rounded mb-4" loading="eager">
+            <img src="{{ images[0].url }}" alt="{{ news.title }}" class="img-fluid rounded mb-4" loading="eager">
         {% endif %}
 
         <div class="mb-4">
@@ -74,7 +54,7 @@
                     {% for image in images[1:] %}
                         {% if image and image.path %}
                             <div class="col">
-                                <img src="/uploads/{{ image.path }}" alt="{{ news.title }}" class="img-fluid rounded" loading="lazy">
+                                <img src="{{ image.url }}" alt="{{ news.title }}" class="img-fluid rounded" loading="lazy">
                             </div>
                         {% endif %}
                     {% endfor %}

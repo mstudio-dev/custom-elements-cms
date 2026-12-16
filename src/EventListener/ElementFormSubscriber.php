@@ -3,7 +3,6 @@
 namespace App\EventListener;
 
 use App\Entity\Element;
-use App\Repository\MediaRepository;
 use EasyCorp\Bundle\EasyAdminBundle\Event\BeforeEntityPersistedEvent;
 use EasyCorp\Bundle\EasyAdminBundle\Event\BeforeEntityUpdatedEvent;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -12,7 +11,6 @@ use Symfony\Component\HttpFoundation\RequestStack;
 class ElementFormSubscriber implements EventSubscriberInterface
 {
     public function __construct(
-        private MediaRepository $mediaRepository,
         private RequestStack $requestStack
     ) {
     }
@@ -57,26 +55,35 @@ class ElementFormSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $fieldDefinitions = $elementType->getFields();
         $form = $request->request->all()['Element'] ?? [];
-        
+
+        // Nur übernehmen, wenn wirklich das Formular mit den dynamischen Feldern abgeschickt wurde.
+        // Der Veröffentlicht-Schalter in der Liste sendet kein Formular, beim Anlegen kommt das JSON-Feld.
+        if (!$form || \array_key_exists('dataJson', $form)) {
+            return;
+        }
+
+        $currentData = $element->getData();
         $data = [];
-        foreach ($fieldDefinitions as $field) {
-            $fieldName = 'data_' . $field['name'];
-            if (isset($form[$fieldName])) {
-                $value = $form[$fieldName];
-                
-                // Bei Media-Feldern die ID als Integer speichern
-                if (($field['type'] === 'image' || $field['type'] === 'media') && $value) {
-                    $data[$field['name']] = (int) $value;
-                } elseif ($field['type'] === 'checkbox' || $field['type'] === 'boolean') {
-                    $data[$field['name']] = (bool) $value;
-                } else {
-                    $data[$field['name']] = $value;
+        foreach ($elementType->getFields() as $field) {
+            $name = $field['name'];
+            $type = $field['type'] ?? 'text';
+            $fieldName = 'data_' . $name;
+
+            if ($type === 'checkbox' || $type === 'boolean') {
+                // Nicht angehakte Checkboxen überträgt der Browser gar nicht
+                $data[$name] = (bool) ($form[$fieldName] ?? false);
+            } elseif (!\array_key_exists($fieldName, $form)) {
+                if (\array_key_exists($name, $currentData)) {
+                    $data[$name] = $currentData[$name];
                 }
+            } elseif ($type === 'image' || $type === 'media') {
+                $data[$name] = $form[$fieldName] ? (int) $form[$fieldName] : null;
+            } else {
+                $data[$name] = $form[$fieldName];
             }
         }
-        
+
         $element->setData($data);
     }
 }

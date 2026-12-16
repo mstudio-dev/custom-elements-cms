@@ -2,14 +2,14 @@
 
 {% block head_javascript %}
     {{ parent() }}
-    <script src="{{ asset('admin-media-dragdrop.js') }}"></script>
+    <script src="{{ asset('admin-media-dragdrop.js') }}" data-move-url="{{ ea_url().unsetAll().setController('App\\Controller\\Admin\\MediaCrudController').setAction('moveFileToFolder') }}" data-folder-url="{{ ea_url().unsetAll().setController('App\\Controller\\Admin\\MediaCrudController').setAction('index') }}"></script>
 {% endblock %}
 
 {% block content_header_wrapper %}
     {{ parent() }}
     
     {# Breadcrumb Navigation #}
-    {% if app.request.query.get('filters') and app.request.query.get('filters')['parent'] is defined %}
+    {% if app.request.query.all.filters.parent is defined %}
         <nav aria-label="breadcrumb" class="mb-3">
             <ol class="breadcrumb">
                 <li class="breadcrumb-item">
@@ -20,8 +20,4 @@
             </ol>
         </nav>
     {% endif %}
-{% endblock %}
-
-{% block table_body %}
-    {{ parent() }}
 {% endblock %}

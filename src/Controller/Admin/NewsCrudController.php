@@ -3,12 +3,14 @@
 namespace App\Controller\Admin;
 
 use App\Entity\News;
+use App\Repository\NewsRepository;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\BooleanFilter;
+use EasyCorp\Bundle\EasyAdminBundle\Filter\ChoiceFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Filter\TextFilter;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
@@ -25,10 +27,12 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 class NewsCrudController extends AbstractCrudController
 {
     public function __construct(
+        private NewsRepository $newsRepository,
         private EntityManagerInterface $entityManager,
         private AdminUrlGenerator $adminUrlGenerator
     ) {
     }
+
     public static function getEntityFqcn(): string
     {
         return News::class;
@@ -61,19 +65,14 @@ class NewsCrudController extends AbstractCrudController
         
         $newNews = new News();
         $newNews->setTitle($originalNews->getTitle() . ' (Kopie)');
-        $newNews->setSlug($originalNews->getSlug() . '-kopie');
+        $newNews->setSlug($this->newsRepository->findFreeSlug($originalNews->getSlug() . '-kopie'));
         $newNews->setContent($originalNews->getContent());
-        $newNews->setExcerpt($originalNews->getExcerpt());
-        $newNews->setImage($originalNews->getImage());
+        $newNews->setImageIds($originalNews->getImageIds());
         $newNews->setMetaDescription($originalNews->getMetaDescription());
         $newNews->setMetaTitle($originalNews->getMetaTitle());
         $newNews->setStatus('draft');
         $newNews->setFeatured($originalNews->isFeatured());
         $newNews->setAuthor($originalNews->getAuthor());
-        
-        foreach ($originalNews->getCategories() as $category) {
-            $newNews->addCategory($category);
-        }
         
         $this->entityManager->persist($newNews);
         $this->entityManager->flush();
@@ -92,7 +91,10 @@ class NewsCrudController extends AbstractCrudController
     public function configureFilters(Filters $filters): Filters
     {
         return $filters
-            ->add(TextFilter::new('status', 'Status'))
+            ->add(ChoiceFilter::new('status', 'Status')->setChoices([
+                'Entwurf' => 'draft',
+                'Veröffentlicht' => 'published',
+            ]))
             ->add(BooleanFilter::new('featured', 'Highlight'))
             ->add(TextFilter::new('title', 'Titel'));
     }
@@ -116,7 +118,7 @@ class NewsCrudController extends AbstractCrudController
             ->hideOnIndex();
         
         yield ArrayField::new('imageIds', 'Bild-IDs')
-            ->setHelp('Liste der Media-IDs, z.B. [1, 5, 8]. Das erste Bild ist das Teaserbild (max. 6 Bilder)')
+            ->setHelp('Eine Media-ID pro Eintrag (siehe Mediathek). Das erste Bild ist das Teaserbild (max. 6 Bilder)')
             ->hideOnIndex();
         
         yield TextField::new('metaTitle', 'SEO: Meta Title')
@@ -136,7 +138,7 @@ class NewsCrudController extends AbstractCrudController
         yield DateTimeField::new('publishedAt', 'Veröffentlicht am')
             ->setFormat('dd.MM.yyyy HH:mm')
             ->setColumns(6)
-            ->setHelp('Wird automatisch gesetzt wenn Status auf "published" geändert wird');
+            ->setHelp('Wird automatisch gesetzt wenn der Status auf "Veröffentlicht" geändert wird');
         
         yield ChoiceField::new('status', 'Status')
             ->setChoices([

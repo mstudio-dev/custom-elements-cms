@@ -5,8 +5,11 @@ namespace App\Entity;
 use App\Repository\NewsRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: NewsRepository::class)]
+#[UniqueEntity('slug', message: 'Dieser URL-Pfad ist bereits vergeben.')]
 class News
 {
     #[ORM\Id]
@@ -18,6 +21,7 @@ class News
     private ?string $title = null;
 
     #[ORM\Column(length: 255, unique: true)]
+    #[Assert\Regex('/^[a-z0-9\-]+$/', message: 'Nur Kleinbuchstaben, Ziffern und Bindestriche sind erlaubt.')]
     private ?string $slug = null;
 
     #[ORM\Column(type: Types::TEXT)]
@@ -100,14 +104,17 @@ class News
 
     public function setImageIds(?array $imageIds): static
     {
-        $this->imageIds = $imageIds;
+        // Das Formular liefert Strings und nach dem Löschen von Einträgen Lücken im Index
+        $this->imageIds = $imageIds === null ? null : array_values(array_filter(array_map('intval', $imageIds)));
 
         return $this;
     }
 
     public function getFirstImageId(): ?int
     {
-        return $this->imageIds[0] ?? null;
+        $first = $this->imageIds ? reset($this->imageIds) : null;
+
+        return $first ? (int) $first : null;
     }
 
     public function getPublishedAt(): ?\DateTimeInterface
@@ -177,13 +184,14 @@ class News
 
     public function getTeaser(int $length = 300): string
     {
-        $text = strip_tags($this->content);
+        $text = strip_tags($this->content ?? '');
         if (mb_strlen($text) <= $length) {
             return $text;
         }
         
         return mb_substr($text, 0, $length) . '...';
     }
+
     public function getMetaTitle(): ?string
     {
         return $this->metaTitle;
@@ -208,13 +216,14 @@ class News
 
     public function getEffectiveMetaTitle(): string
     {
-        return $this->metaTitle ?? $this->title ?? '';
+        return $this->metaTitle ?: ($this->title ?? '');
     }
 
     public function getEffectiveMetaDescription(): string
     {
-        return $this->metaDescription ?? $this->getTeaser(160) ?? '';
+        return $this->metaDescription ?: $this->getTeaser(160);
     }
+
     public function __toString(): string
     {
         return $this->title ?? '';

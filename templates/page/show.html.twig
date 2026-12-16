@@ -1,6 +1,8 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}{{ page.title }} - Custom Elements CMS{% endblock %}
+{% block title %}{{ page.effectiveMetaTitle }} - Custom Elements CMS{% endblock %}
+
+{% block meta_description %}{{ page.metaDescription ?: parent() }}{% endblock %}
 
 {% block body %}
 <div class="container my-5">
@@ -20,7 +22,7 @@
         <div class="text-center py-5">
             <div class="alert alert-info">
                 <p class="mb-3">Diese Seite hat noch keine Elemente.</p>
-                <a href="/admin" class="btn btn-primary">Zum Backend →</a>
+                <a href="{{ path('admin') }}" class="btn btn-primary">Zum Backend →</a>
             </div>
         </div>
     {% endif %}

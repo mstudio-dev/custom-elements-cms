@@ -3,6 +3,7 @@
 namespace App\Controller\Admin;
 
 use App\Entity\Page;
+use App\Repository\PageRepository;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Filters;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
@@ -25,10 +26,12 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 class PageCrudController extends AbstractCrudController
 {
     public function __construct(
+        private PageRepository $pageRepository,
         private EntityManagerInterface $entityManager,
         private AdminUrlGenerator $adminUrlGenerator
     ) {
     }
+
     public static function getEntityFqcn(): string
     {
         return Page::class;
@@ -61,7 +64,7 @@ class PageCrudController extends AbstractCrudController
         
         $newPage = new Page();
         $newPage->setTitle($originalPage->getTitle() . ' (Kopie)');
-        $newPage->setSlug($originalPage->getSlug() . '-kopie');
+        $newPage->setSlug($this->pageRepository->findFreeSlug($originalPage->getSlug() . '-kopie'));
         $newPage->setContent($originalPage->getContent());
         $newPage->setMetaDescription($originalPage->getMetaDescription());
         $newPage->setMetaTitle($originalPage->getMetaTitle());
@@ -69,7 +72,6 @@ class PageCrudController extends AbstractCrudController
         $newPage->setShowInNavigation($originalPage->isShowInNavigation());
         $newPage->setParent($originalPage->getParent());
         $newPage->setSorting($originalPage->getSorting());
-        $newPage->setContent($originalPage->getContent());
         
         $this->entityManager->persist($newPage);
         $this->entityManager->flush();
@@ -83,6 +85,22 @@ class PageCrudController extends AbstractCrudController
             ->generateUrl();
         
         return new RedirectResponse($url);
+    }
+
+    public function deleteEntity(EntityManagerInterface $entityManager, $entityInstance): void
+    {
+        if ($entityInstance instanceof Page) {
+            // Elemente behalten, aber deaktivieren: Ohne Seite würden sie sonst auf der Startseite erscheinen
+            foreach ($entityInstance->getElements() as $element) {
+                $element->setPage(null);
+                $element->setPublished(false);
+            }
+            foreach ($entityInstance->getChildren() as $child) {
+                $child->setParent(null);
+            }
+        }
+
+        parent::deleteEntity($entityManager, $entityInstance);
     }
 
     public function configureFilters(Filters $filters): Filters

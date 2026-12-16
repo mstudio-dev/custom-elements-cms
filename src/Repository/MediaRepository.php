@@ -43,7 +43,7 @@ class MediaRepository extends ServiceEntityRepository
                ->setParameter('parent', $parent);
         }
         
-        return $qb->orderBy('m.type', 'ASC')
+        return $qb->orderBy('m.type', 'DESC') // Ordner zuerst
                   ->addOrderBy('m.sorting', 'ASC')
                   ->addOrderBy('m.name', 'ASC')
                   ->getQuery()

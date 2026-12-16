@@ -3,6 +3,7 @@
 namespace App\Controller\Admin;
 
 use App\Entity\ElementType;
+use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IdField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
@@ -14,6 +15,13 @@ class ElementTypeCrudController extends AbstractCrudController
     public static function getEntityFqcn(): string
     {
         return ElementType::class;
+    }
+
+    public function configureCrud(Crud $crud): Crud
+    {
+        return $crud
+            ->setEntityLabelInSingular('Element-Typ')
+            ->setEntityLabelInPlural('Element-Typen');
     }
 
     public function configureFields(string $pageName): iterable

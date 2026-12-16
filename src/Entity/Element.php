@@ -4,6 +4,8 @@ namespace App\Entity;
 
 use App\Repository\ElementRepository;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 #[ORM\Entity(repositoryClass: ElementRepository::class)]
 class Element
@@ -23,6 +25,9 @@ class Element
 
     #[ORM\Column(type: 'json')]
     private array $data = [];
+
+    // Ungültige JSON-Eingabe, wird nur für Validierung und Wiederanzeige gemerkt
+    private ?string $invalidDataJson = null;
 
     #[ORM\Column]
     private ?int $sorting = 0;
@@ -120,12 +125,26 @@ class Element
     // Virtuelle Properties für EasyAdmin
     public function getDataJson(): ?string
     {
-        return json_encode($this->data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+        return $this->invalidDataJson ?? json_encode($this->data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
     }
 
     public function setDataJson(?string $dataJson): self
     {
-        $this->data = $dataJson ? json_decode($dataJson, true) : [];
+        $decoded = $dataJson ? json_decode($dataJson, true) : [];
+        $this->invalidDataJson = \is_array($decoded) ? null : $dataJson;
+
+        if (\is_array($decoded)) {
+            $this->data = $decoded;
+        }
+
         return $this;
+    }
+
+    #[Assert\Callback]
+    public function validateDataJson(ExecutionContextInterface $context): void
+    {
+        if ($this->invalidDataJson !== null) {
+            $context->buildViolation('Das ist kein gültiges JSON.')->atPath('dataJson')->addViolation();
+        }
     }
 }
